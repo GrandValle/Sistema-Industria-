@@ -1,0 +1,15 @@
+
+generator clientCorpore {
+  provider = "prisma-client-js"
+  output   = "../node_modules/@prisma/client-corpore"
+}
+
+datasource dbCorpore {
+  provider = "sqlserver"
+  url      = env("CORPORE_URL") 
+}
+
+model TPRODUTO {
+  IDPRD Int @id
+  @@map("TPRODUTO")
+}

@@ -1,0 +1,992 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+generator erd {
+  provider = "prisma-erd-generator"
+  output   = "./diagrama_banco.svg"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id                      Int                      @id @default(autoincrement())
+  nmUsuario               String                   @db.VarChar(150)
+  email                   String?                  @unique @db.VarChar(150)
+  senha                   String?                  @db.VarChar(255)
+  role                    Role                     @default(OPERADOR)
+  blAtivo                 Boolean  @default(true)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  reportHistoric          ReportHistory[]
+  bottleControls          BottleControl[]
+  cleaningLogs            CleaningLog[]
+  envaseControles         EnvaseControle[]
+  etaRotinas              EtaRoutine[]
+  extractionControls      ExtractionControl[]
+  labBottlings            LabBottling[]
+  labExtractions          LabExtraction[]
+  labFrutas               LabFrutas[]
+  labVinhos               LabWine[]
+  packagingMonitoramentos PackagingMonitoramento[]
+  pestControls            PestControl[]
+  raisinMonitoramentos    RaisinMonitoramento[]
+  sensoryAnalyses         SensoryAnalysis[]
+  sweetsMonitoramentos    SweetsMonitoramento[]
+  tamboresBaixados        TamborEstoque[]          @relation("UsuarioBaixa")
+  tamboresCriados         TamborEstoque[]          @relation("UsuarioCriador")
+  waterQualities          WaterQuality[]
+  wineMonitoramentos      WineMonitoramento[]
+
+  @@map("tb_usuario")
+}
+
+model Lote {
+  id                      Int                      @id @default(autoincrement())
+  cdLote                  String                   @unique @db.VarChar(100)
+  descricao               String?                  @db.VarChar(200)
+  dataProducao            DateTime?                @db.Date
+  dataValidade            DateTime?                @db.Date
+  ativo                   Boolean                  @default(true)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  labVinhos               LabWine[]
+  envaseControles         EnvaseControle[]         @relation("EnvaseControleToLote")
+  labBottlings            LabBottling[]            @relation("LabBottlingToLote")
+  labExtractions          LabExtraction[]          @relation("LabExtractionToLote")
+  labFrutas               LabFrutas[]              @relation("LabFrutasToLote")
+  packagingMonitoramentos PackagingMonitoramento[] @relation("LoteToPackagingMonitoramento")
+  raisinMonitoramentos    RaisinMonitoramento[]    @relation("LoteToRaisinMonitoramento")
+  sweetsMonitoramentos    SweetsMonitoramento[]    @relation("LoteToSweetsMonitoramento")
+  wineMonitoramentos      WineMonitoramento[]      @relation("LoteToWineMonitoramento")
+
+  @@map("tb_lote")
+}
+
+model LabWine {
+  id              Int      @id @default(autoincrement())
+  dtReferencia    DateTime @db.Date
+  analistaId      Int
+  marcaTq         String
+  loteId          Int
+  alcoolPercent   Float?
+  densidade       Float?
+  acidezTotalGL   Float?
+  acidezVolatilGL Float?
+  so2TotalGL      Float?
+  so2LivreGL      Float?
+  turbidezNTU     Float?
+  indiceCorIC     Float?
+  ph              Float?
+  acucarGL        Float?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  analista        Usuario  @relation(fields: [analistaId], references: [id])
+  lote            Lote     @relation(fields: [loteId], references: [id])
+
+  @@index([analistaId], map: "tb_lab_vinho_analistaId_fkey")
+  @@index([loteId], map: "tb_lab_vinho_loteId_fkey")
+  @@map("tb_lab_vinho")
+}
+
+model LabFrutas {
+  id            Int       @id @default(autoincrement())
+  usuarioId     Int
+  dtReferencia  DateTime  @db.Date
+  variedadeId   Int
+  areaId        Int?
+  linhaId       Int?
+  maturacao     String?   @db.VarChar(150)
+  cor           String?   @db.VarChar(50)
+  brix          Float
+  ph            Float
+  acidezPercent Float
+  ratio         Float?
+  naoh          Float?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  area          Area?     @relation(fields: [areaId], references: [id])
+  linha         Linha?    @relation(fields: [linhaId], references: [id])
+  usuario       Usuario   @relation(fields: [usuarioId], references: [id])
+  variedade     Variedade @relation(fields: [variedadeId], references: [id])
+  lotes         Lote[]    @relation("LabFrutasToLote")
+
+  @@index([areaId], map: "tb_lab_frutas_quimica_areaId_fkey")
+  @@index([linhaId], map: "tb_lab_frutas_quimica_linhaId_fkey")
+  @@index([usuarioId], map: "tb_lab_frutas_quimica_usuarioId_fkey")
+  @@index([variedadeId], map: "tb_lab_frutas_quimica_variedadeId_fkey")
+  @@map("tb_lab_frutas_quimica")
+}
+
+model Area {
+  id        Int         @id @default(autoincrement())
+  cdArea    String      @db.VarChar(50)
+  labFrutas LabFrutas[]
+
+  @@map("tb_area")
+}
+
+model Linha {
+  id        Int         @id @default(autoincrement())
+  cdLinha   String      @db.VarChar(50)
+  labFrutas LabFrutas[]
+
+  @@map("tb_linha")
+}
+
+model LabBottling {
+  id            Int      @id @default(autoincrement())
+  usuarioId     Int
+  dtReferencia  DateTime @db.Date
+  lote          String   @db.VarChar(50)
+  modeloGarrafa String   @db.VarChar(100)
+  naoh          Float?
+  brix          Float?
+  acidezPercent Float?
+  ratio         Float?
+  ph            Float?
+  densidade     Float?
+  cor420nm      Float?
+  cor520nm      Float?
+  cor620nm      Float?
+  sensorial     String?  @db.VarChar(1000)
+  observacao    String?  @db.VarChar(1000)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  usuario       Usuario  @relation(fields: [usuarioId], references: [id])
+  lotes         Lote[]   @relation("LabBottlingToLote")
+
+  @@index([usuarioId], map: "tb_lab_bottling_usuarioId_fkey")
+  @@map("tb_lab_bottling")
+}
+
+model LabExtraction {
+  id            Int                      @id @default(autoincrement())
+  usuarioId     Int
+  dtReferencia  DateTime                 @db.Date
+  variedadeId   Int
+  fornecedorId  Int
+  naoh          Float
+  brix          Float
+  acidezPercent Float
+  ph            Float
+  ratio         Float
+  densidade     Float
+  temperatura   Float
+  aroma         String                   @db.VarChar(300)
+  cor420nm      Float?
+  cor520nm      Float?
+  cor620nm      Float?
+  qtdeBag       Float
+  volumeTotal   Float
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+  fornecedor    Fornecedor               @relation(fields: [fornecedorId], references: [id])
+  usuario       Usuario                  @relation(fields: [usuarioId], references: [id])
+  variedade     Variedade                @relation(fields: [variedadeId], references: [id])
+  sequencias    LabExtractionSequencia[]
+  lotes         Lote[]                   @relation("LabExtractionToLote")
+
+  @@index([fornecedorId], map: "tb_lab_extraction_fornecedorId_fkey")
+  @@index([usuarioId], map: "tb_lab_extraction_usuarioId_fkey")
+  @@index([variedadeId], map: "tb_lab_extraction_variedadeId_fkey")
+  @@map("tb_lab_extraction")
+}
+
+model Variedade {
+  id          Int             @id @default(autoincrement())
+  nmVariedade String          @db.VarChar(150)
+  extractions LabExtraction[]
+  labFrutas   LabFrutas[]
+
+  @@map("tb_variedade")
+}
+
+model Fornecedor {
+  id           Int             @id @default(autoincrement())
+  nmFornecedor String          @db.VarChar(150)
+  extractions  LabExtraction[]
+
+  @@map("tb_fornecedor")
+}
+
+model LabExtractionSequencia {
+  id            Int           @id @default(autoincrement())
+  extractionId  Int
+  numeroInicial Int
+  numeroFinal   Int
+  extraction    LabExtraction @relation(fields: [extractionId], references: [id], onDelete: Cascade)
+
+  @@index([extractionId], map: "tb_lab_extraction_seq_extractionId_fkey")
+  @@map("tb_lab_extraction_seq")
+}
+
+model EtaRoutine {
+  id               Int      @id @default(autoincrement())
+  usuarioId        Int
+  data             DateTime @db.Date
+  responsavel      String   @db.VarChar(150)
+  turno            String   @db.VarChar(50)
+  hora             String   @db.VarChar(10)
+  phAguaBruta      Float?
+  cloroAguaClorada Float?
+  limpezaFiltros   Boolean  @default(false)
+  aberturaValvulas Boolean  @default(false)
+  barrilhaAguaL    Float?
+  barrilhaProdutoG Float?
+  barrilhaFluxoPct Float?
+  sulfatoAguaL     Float?
+  sulfatoProdutoG  Float?
+  sulfatoFluxoPct  Float?
+  cloroAguaL       Float?
+  cloroProdutoG    Float?
+  cloroFluxoPct    Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  usuario          Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId], map: "tb_eta_routine_usuarioId_fkey")
+  @@map("tb_eta_routine")
+}
+
+model WaterQuality {
+  id          Int      @id @default(autoincrement())
+  usuarioId   Int
+  data        DateTime @db.Date
+  responsavel String   @db.VarChar(150)
+  turno       String   @db.VarChar(50)
+  hora        String   @db.VarChar(10)
+  ph01        Float?
+  turbidez01  Float?
+  cloro02     Float?
+  ph03        Float?
+  cloro03     Float?
+  turbidez03  Float?
+  obs         String?  @db.VarChar(500)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  usuario     Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId], map: "tb_water_quality_usuarioId_fkey")
+  @@map("tb_water_quality")
+}
+
+model CleaningLog {
+  id                     Int                  @id @default(autoincrement())
+  usuarioId              Int
+  area                   String               @db.VarChar(150)
+  dtReferencia           DateTime             @db.Date
+  phAguaInicial          Float?
+  horaInicioLimpeza      DateTime?            @db.Time(0)
+  horaFimLimpeza         DateTime?            @db.Time(0)
+  concentracaoPercentual Float?
+  temperaturaCelsius     Float?
+  horaInicioEnxague      DateTime?            @db.Time(0)
+  horaFimEnxague         DateTime?            @db.Time(0)
+  phAguaEnxague          Float?
+  observacao             String?              @db.VarChar(500)
+  operador               String               @db.VarChar(150)
+  responsavelAnalista    String               @db.VarChar(150)
+  responsavelGerencia    String?              @db.VarChar(150)
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+  usuario                Usuario              @relation(fields: [usuarioId], references: [id])
+  solucoes               CleaningLogSolucao[]
+
+  @@index([dtReferencia])
+  @@index([usuarioId], map: "tb_cleaning_log_usuarioId_fkey")
+  @@map("tb_cleaning_log")
+}
+
+model CleaningLogSolucao {
+  id            Int          @id @default(autoincrement())
+  cleaningLogId Int
+  tipo          TipoSolucao2
+  cleaningLog   CleaningLog  @relation(fields: [cleaningLogId], references: [id], onDelete: Cascade)
+
+  @@unique([cleaningLogId, tipo])
+  @@map("tb_cleaning_log_solucao")
+}
+
+model PestControl {
+  id                Int                   @id @default(autoincrement())
+  usuarioId         Int
+  dtReferencia      DateTime              @db.Date
+  observacoesGerais String?               @db.VarChar(500)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  usuario           Usuario               @relation(fields: [usuarioId], references: [id])
+  registros         PestControlRegistro[]
+
+  @@index([dtReferencia])
+  @@index([usuarioId], map: "tb_pest_control_usuarioId_fkey")
+  @@map("tb_pest_control")
+}
+
+model PestControlRegistro {
+  id              Int         @id @default(autoincrement())
+  pestControlId   Int
+  area            String      @db.VarChar(150)
+  tipoPraga       TipoPraga
+  quantidade      Int         @default(0)
+  numeroArmadilha String?     @db.VarChar(50)
+  pestControl     PestControl @relation(fields: [pestControlId], references: [id], onDelete: Cascade)
+
+  @@unique([pestControlId, area, tipoPraga, numeroArmadilha])
+  @@map("tb_pest_control_registro")
+}
+
+model SensoryAnalysis {
+  id          Int                  @id @default(autoincrement())
+  usuarioId   Int
+  tipoAnalise TipoAnaliseSensorial
+  dataAnalise DateTime             @db.Date
+  lote        String               @db.VarChar(100)
+  comentarios String?              @db.VarChar(1000)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  usuario     Usuario              @relation(fields: [usuarioId], references: [id])
+  scores      SensoryScore[]
+
+  @@index([dataAnalise])
+  @@index([usuarioId], map: "tb_sensory_analysis_usuarioId_fkey")
+  @@map("tb_sensory_analysis")
+}
+
+model SensoryScore {
+  id                Int               @id @default(autoincrement())
+  sensoryAnalysisId Int
+  criterio          CriterioSensorial
+  nota              Int
+  sensoryAnalysis   SensoryAnalysis   @relation(fields: [sensoryAnalysisId], references: [id], onDelete: Cascade)
+
+  @@unique([sensoryAnalysisId, criterio])
+  @@map("tb_sensory_score")
+}
+
+model ExtractionControl {
+  id                 Int                     @id @default(autoincrement())
+  usuarioId          Int
+  anoMes             String                  @db.VarChar(7)
+  dataRecepcao       DateTime                @db.Date
+  produtor           String?                 @db.VarChar(150)
+  area               String?                 @db.VarChar(150)
+  variedade          String?                 @db.VarChar(150)
+  qtdCaixas          Int?
+  pesoTotalKg        Float?
+  horaIniExtracao    String?                 @db.VarChar(5)
+  horaFimExtracao    String?                 @db.VarChar(5)
+  rendimentoLiqPct   Float?
+  enzimaTipo         String?                 @db.VarChar(150)
+  enzimaFornecedor   String?                 @db.VarChar(150)
+  enzimaTotalMl      Float?
+  bagLote            String?                 @db.VarChar(100)
+  bagFornecedor      String?                 @db.VarChar(150)
+  bagNaoConforme     Int?
+  observacao         String?                 @db.VarChar(1000)
+  assinaturaAnalista String?                 @db.VarChar(150)
+  assinaturaGerencia String?                 @db.VarChar(150)
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  analises           ExtractionAnalysis[]
+  usuario            Usuario                 @relation(fields: [usuarioId], references: [id])
+  tambores           ExtractionDrum[]
+  temperaturas       ExtractionTemperature[]
+
+  @@index([dataRecepcao])
+  @@index([usuarioId], map: "tb_extraction_control_usuarioId_fkey")
+  @@map("tb_extraction_control")
+}
+
+model ExtractionTemperature {
+  id                  Int                       @id @default(autoincrement())
+  extractionControlId Int
+  etapa               ExtractionTemperatureStep
+  tempIni             Float?
+  tempFim             Float?
+  horaIni             String?                   @db.VarChar(5)
+  horaFim             String?                   @db.VarChar(5)
+  extractionControl   ExtractionControl         @relation(fields: [extractionControlId], references: [id], onDelete: Cascade)
+
+  @@unique([extractionControlId, etapa])
+  @@map("tb_extraction_temperature")
+}
+
+model ExtractionAnalysis {
+  id                  Int                    @id @default(autoincrement())
+  extractionControlId Int
+  tipo                ExtractionAnalysisType
+  brix                Float?
+  acidez              Float?
+  relacao             Float?
+  ph                  Float?
+  densidade           Float?
+  extractionControl   ExtractionControl      @relation(fields: [extractionControlId], references: [id], onDelete: Cascade)
+
+  @@unique([extractionControlId, tipo])
+  @@map("tb_extraction_analysis")
+}
+
+model ExtractionDrum {
+  id                  Int               @id @default(autoincrement())
+  extractionControlId Int
+  numero              String            @db.VarChar(50)
+  volumeL             Float
+  extractionControl   ExtractionControl @relation(fields: [extractionControlId], references: [id], onDelete: Cascade)
+
+  @@index([extractionControlId], map: "tb_extraction_drum_extractionControlId_fkey")
+  @@map("tb_extraction_drum")
+}
+
+model BottleControl {
+  id                 Int            @id @default(autoincrement())
+  usuarioId          Int
+  anoMes             String         @db.VarChar(7)
+  dataControle       DateTime       @db.Date
+  loteProducao       String         @db.VarChar(100)
+  ncGd               Int            @default(0)
+  ncGc               Int            @default(0)
+  ncPerdas           Int            @default(0)
+  observacao         String?        @db.VarChar(1000)
+  assinaturaOperador String?        @db.VarChar(150)
+  assinaturaAnalista String?        @db.VarChar(150)
+  assinaturaGerencia String?        @db.VarChar(150)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  usuario            Usuario        @relation(fields: [usuarioId], references: [id])
+  insumos            BottleInsumo[]
+
+  @@index([dataControle])
+  @@index([loteProducao])
+  @@index([usuarioId], map: "tb_bottle_control_usuarioId_fkey")
+  @@map("tb_bottle_control")
+}
+
+model BottleInsumo {
+  id              Int           @id @default(autoincrement())
+  bottleControlId Int
+  modeloGarrafa   String?       @db.VarChar(150)
+  fornecedor      String?       @db.VarChar(150)
+  loteGarrafa     String?       @db.VarChar(100)
+  codigoBarras    String?       @db.VarChar(50)
+  bottleControl   BottleControl @relation(fields: [bottleControlId], references: [id], onDelete: Cascade)
+
+  @@index([codigoBarras])
+  @@index([bottleControlId], map: "tb_bottle_insumo_bottleControlId_fkey")
+  @@map("tb_bottle_insumo")
+}
+
+model EnvaseControle {
+  id                   Int               @id @default(autoincrement())
+  usuarioId            Int
+  anoMes               String            @db.VarChar(7)
+  data                 DateTime          @db.Date
+  loteNumero           String?           @db.VarChar(50)
+  modeloGarrafaTampa   String?           @db.VarChar(150)
+  tempEnvaseC          Float?
+  horaInicio           String?           @db.VarChar(5)
+  horaFim              String?           @db.VarChar(5)
+  volTransferidoL      Float?
+  totalGarrafas        Int?
+  rendimentoLiquidoPct Float?
+  tamborBagNumero      String?           @db.VarChar(50)
+  brix                 Float?
+  acidez               Float?
+  relacao              Float?
+  ph                   Float?
+  densidade            Float?
+  cor520nm             Float?
+  perdaGF              Int?
+  perdaGC              Int?
+  perdaGA              Int?
+  perdaGD              Int?
+  observacao           String?           @db.VarChar(1000)
+  assinaturaOperador   String?           @db.VarChar(150)
+  assinaturaAnalista   String?           @db.VarChar(150)
+  assinaturaGerencia   String?           @db.VarChar(150)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  usuario              Usuario           @relation(fields: [usuarioId], references: [id])
+  embalagens           EnvaseEmbalagem[]
+  fotos                EnvaseFoto[]
+  insumos              EnvaseInsumo[]
+  lotes                Lote[]            @relation("EnvaseControleToLote")
+
+  @@index([usuarioId], map: "tb_envase_controle_usuarioId_fkey")
+  @@map("tb_envase_controle")
+}
+
+model EnvaseInsumo {
+  id            Int            @id @default(autoincrement())
+  controleId    Int
+  tipo          TipoInsumo
+  lote1         String?        @db.VarChar(50)
+  lote2         String?        @db.VarChar(50)
+  fornecedor    String?        @db.VarChar(150)
+  naoConforme   Int?
+  quebraEstoque Int?
+  controle      EnvaseControle @relation(fields: [controleId], references: [id], onDelete: Cascade)
+
+  @@index([controleId], map: "tb_envase_insumo_controleId_fkey")
+  @@map("tb_envase_insumo")
+}
+
+model EnvaseEmbalagem {
+  id                Int            @id @default(autoincrement())
+  controleId        Int
+  dataEmbalagem     String?        @db.VarChar(30)
+  garrafasEmbaladas Int?
+  totalCaixas       Int?
+  controle          EnvaseControle @relation(fields: [controleId], references: [id], onDelete: Cascade)
+
+  @@index([controleId], map: "tb_envase_embalagem_controleId_fkey")
+  @@map("tb_envase_embalagem")
+}
+
+model EnvaseFoto {
+  id         Int            @id @default(autoincrement())
+  controleId Int
+  foto       Bytes
+  createdAt  DateTime       @default(now())
+  controle   EnvaseControle @relation(fields: [controleId], references: [id], onDelete: Cascade)
+
+  @@index([controleId], map: "tb_envase_foto_controleId_fkey")
+  @@map("tb_envase_foto")
+}
+
+model RaisinMonitoramento {
+  id                 Int      @id @default(autoincrement())
+  usuarioId          Int
+  lote               String   @db.VarChar(50)
+  variedade          String?  @db.VarChar(100)
+  brixFruta          Float?
+  dataInicio         DateTime @db.Date
+  dataFim            DateTime @db.Date
+  tempSecagemC       Float?
+  pesoInicialKg      Float?
+  pesoFinalKg        Float?
+  rendimentoPct      Float?
+  umidadePct         Float?
+  qtdEmbalagemUn     Int?
+  observacao         String?  @db.VarChar(1000)
+  assinaturaAnalista String?  @db.VarChar(150)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  usuario            Usuario  @relation(fields: [usuarioId], references: [id])
+  lotes              Lote[]   @relation("LoteToRaisinMonitoramento")
+
+  @@index([usuarioId], map: "tb_raisin_monitoramento_usuarioId_fkey")
+  @@map("tb_raisin_monitoramento")
+}
+
+model WineMonitoramento {
+  id                 Int                @id @default(autoincrement())
+  usuarioId          Int
+  assinaturaAnalista String?            @db.VarChar(150)
+  assinaturaGerencia String?            @db.VarChar(150)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  analisesMosto      WineAnaliseMosto[]
+  analisesVinho      WineAnaliseVinho[]
+  usuario            Usuario            @relation(fields: [usuarioId], references: [id])
+  recepcoes          WineRecepcao[]
+  vinificacoes       WineVinificacao[]
+  lotes              Lote[]             @relation("LoteToWineMonitoramento")
+
+  @@index([usuarioId], map: "tb_wine_monitoramento_usuarioId_fkey")
+  @@map("tb_wine_monitoramento")
+}
+
+model WineRecepcao {
+  id              Int               @id @default(autoincrement())
+  monitoramentoId Int
+  dataRecepcao    String?           @db.VarChar(10)
+  produtor        String?           @db.VarChar(150)
+  area            String?           @db.VarChar(100)
+  variedade       String?           @db.VarChar(100)
+  qtdCaixas       Int?
+  pesoUvaKg       Float?
+  volumeL         Float?
+  rendimentoPct   Float?
+  monitoramento   WineMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+
+  @@index([monitoramentoId], map: "tb_wine_recepcao_monitoramentoId_fkey")
+  @@map("tb_wine_recepcao")
+}
+
+model WineVinificacao {
+  id                   Int               @id @default(autoincrement())
+  monitoramentoId      Int
+  dataHora             String?           @db.VarChar(20)
+  tempC                Float?
+  densidade            Float?
+  aroma                String?           @db.VarChar(150)
+  remontagem           String?           @db.VarChar(150)
+  trasfega             String?           @db.VarChar(150)
+  turbidez             String?           @db.VarChar(150)
+  acucarCorrecao       String?           @db.VarChar(150)
+  leveduraClarificante String?           @db.VarChar(150)
+  conservanteAntiox    String?           @db.VarChar(150)
+  tanqueVol            String?           @db.VarChar(100)
+  monitoramento        WineMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+
+  @@index([monitoramentoId], map: "tb_wine_vinificacao_monitoramentoId_fkey")
+  @@map("tb_wine_vinificacao")
+}
+
+model WineAnaliseMosto {
+  id              Int               @id @default(autoincrement())
+  monitoramentoId Int
+  variedade       String?           @db.VarChar(100)
+  brix            Float?
+  att             Float?
+  ratio           Float?
+  ph              Float?
+  densidade       Float?
+  observacao      String?           @db.VarChar(500)
+  monitoramento   WineMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+
+  @@index([monitoramentoId], map: "tb_wine_analise_mosto_monitoramentoId_fkey")
+  @@map("tb_wine_analise_mosto")
+}
+
+model WineAnaliseVinho {
+  id              Int               @id @default(autoincrement())
+  monitoramentoId Int
+  densidade       Float?
+  alcool          Float?
+  acidez          Float?
+  acidezVolatil   Float?
+  so2Total        Float?
+  so2Livre        Float?
+  acucar          Float?
+  cor620          Float?
+  turbidez        Float?
+  monitoramento   WineMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+
+  @@index([monitoramentoId], map: "tb_wine_analise_vinho_monitoramentoId_fkey")
+  @@map("tb_wine_analise_vinho")
+}
+
+model SweetsMonitoramento {
+  id                    Int                      @id @default(autoincrement())
+  usuarioId             Int
+  data                  DateTime
+  loteProduto           String?                  @db.VarChar(100)
+  observacoes           String?                  @db.VarChar(1000)
+  assinaturaResponsavel String?                  @db.VarChar(150)
+  horaIniEnvase         String?                  @db.VarChar(5)
+  horaFimEnvase         String?                  @db.VarChar(5)
+  horaIniPasteurizacao  String?                  @db.VarChar(5)
+  horaFimPasteurizacao  String?                  @db.VarChar(5)
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  analises              SweetsAnaliseBloco[]
+  brixHorarios          SweetsBrixHorario[]
+  ingredientes          SweetsIngredienteBloco[]
+  usuario               Usuario                  @relation(fields: [usuarioId], references: [id])
+  perdasEmbalagem       SweetsPerdaEmbalagem[]
+  perdasProducao        SweetsPerdaProducao[]
+  recepcoes             SweetsRecepcao[]
+  lotes                 Lote[]                   @relation("LoteToSweetsMonitoramento")
+
+  @@index([usuarioId], map: "tb_sweets_monitoramento_usuarioId_fkey")
+  @@map("tb_sweets_monitoramento")
+}
+
+model SweetsBrixHorario {
+  id                    Int                 @id @default(autoincrement())
+  sweetsMonitoramentoId Int
+  horario               String?             @db.VarChar(5)
+  brix                  Float?
+  sweetsMonitoramento   SweetsMonitoramento @relation(fields: [sweetsMonitoramentoId], references: [id], onDelete: Cascade)
+
+  @@index([sweetsMonitoramentoId], map: "tb_sweets_brix_horario_sweetsMonitoramentoId_fkey")
+  @@map("tb_sweets_brix_horario")
+}
+
+model SweetsRecepcao {
+  id              Int                 @id @default(autoincrement())
+  monitoramentoId Int
+  turno           String?             @db.VarChar(50)
+  produtor        String?             @db.VarChar(150)
+  fruta           String?             @db.VarChar(100)
+  variedade       String?             @db.VarChar(100)
+  horaIni         String?             @db.VarChar(5)
+  horaFim         String?             @db.VarChar(5)
+  pesoTotalKg     Float?
+  volPolpaKg      Float?
+  volDoceKg       Float?
+  totalPotes      Int?
+  totalCaixas     Int?
+  monitoramento   SweetsMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+
+  @@index([monitoramentoId], map: "tb_sweets_recepcao_monitoramentoId_fkey")
+  @@map("tb_sweets_recepcao")
+}
+
+model SweetsIngredienteBloco {
+  id              Int                 @id @default(autoincrement())
+  monitoramentoId Int
+  frutaId         Int?
+  aguaId          Int?
+  acucarId        Int?
+  pectinaId       Int?
+  sucoId          Int?
+  acucar          SweetsIngrediente?  @relation("Acucar", fields: [acucarId], references: [id])
+  agua            SweetsIngrediente?  @relation("Agua", fields: [aguaId], references: [id])
+  fruta           SweetsIngrediente?  @relation("Fruta", fields: [frutaId], references: [id])
+  monitoramento   SweetsMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+  pectina         SweetsIngrediente?  @relation("Pectina", fields: [pectinaId], references: [id])
+  suco            SweetsIngrediente?  @relation("Suco", fields: [sucoId], references: [id])
+
+  @@index([acucarId], map: "tb_sweets_ingrediente_bloco_acucarId_fkey")
+  @@index([aguaId], map: "tb_sweets_ingrediente_bloco_aguaId_fkey")
+  @@index([frutaId], map: "tb_sweets_ingrediente_bloco_frutaId_fkey")
+  @@index([monitoramentoId], map: "tb_sweets_ingrediente_bloco_monitoramentoId_fkey")
+  @@index([pectinaId], map: "tb_sweets_ingrediente_bloco_pectinaId_fkey")
+  @@index([sucoId], map: "tb_sweets_ingrediente_bloco_sucoId_fkey")
+  @@map("tb_sweets_ingrediente_bloco")
+}
+
+model SweetsIngrediente {
+  id             Int                      @id @default(autoincrement())
+  variedadeMarca String?                  @db.VarChar(150)
+  fornecedor     String?                  @db.VarChar(150)
+  pesoKg         Float?
+  blocosAcucar   SweetsIngredienteBloco[] @relation("Acucar")
+  blocosAgua     SweetsIngredienteBloco[] @relation("Agua")
+  blocosFruta    SweetsIngredienteBloco[] @relation("Fruta")
+  blocosPectina  SweetsIngredienteBloco[] @relation("Pectina")
+  blocosSuco     SweetsIngredienteBloco[] @relation("Suco")
+
+  @@map("tb_sweets_ingrediente")
+}
+
+model SweetsAnaliseBloco {
+  id              Int                 @id @default(autoincrement())
+  monitoramentoId Int
+  analiseFrutaId  Int?
+  analiseDoceId   Int?
+  analiseDoce     SweetsAnalise?      @relation("AnaliseDoce", fields: [analiseDoceId], references: [id])
+  analiseFruta    SweetsAnalise?      @relation("AnaliseFruta", fields: [analiseFrutaId], references: [id])
+  monitoramento   SweetsMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+
+  @@index([analiseDoceId], map: "tb_sweets_analise_bloco_analiseDoceId_fkey")
+  @@index([analiseFrutaId], map: "tb_sweets_analise_bloco_analiseFrutaId_fkey")
+  @@index([monitoramentoId], map: "tb_sweets_analise_bloco_monitoramentoId_fkey")
+  @@map("tb_sweets_analise_bloco")
+}
+
+model SweetsAnalise {
+  id                 Int                  @id @default(autoincrement())
+  brix               Float?
+  acidez             Float?
+  relacao            Float?
+  ph                 Float?
+  blocosAnaliseDoce  SweetsAnaliseBloco[] @relation("AnaliseDoce")
+  blocosAnaliseFruta SweetsAnaliseBloco[] @relation("AnaliseFruta")
+
+  @@map("tb_sweets_analise")
+}
+
+model SweetsPerdaProducao {
+  id                   Int                 @id @default(autoincrement())
+  monitoramentoId      Int
+  perdaPontoPreto      Int?
+  perdaCorpoEstranho   Int?
+  perdaPoteQuebrado    Int?
+  perdaPoteContaminado Int?
+  perdaTampaAmassada   Int?
+  perdaFaltaLote       String?             @db.VarChar(200)
+  perdaExtras          String?             @db.VarChar(500)
+  monitoramento        SweetsMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+
+  @@index([monitoramentoId], map: "tb_sweets_perda_producao_monitoramentoId_fkey")
+  @@map("tb_sweets_perda_producao")
+}
+
+model SweetsPerdaEmbalagem {
+  id              Int                 @id @default(autoincrement())
+  monitoramentoId Int
+  potesId         Int?
+  tampasId        Int?
+  rotulosId       Int?
+  monitoramento   SweetsMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+  potes           SweetsEmbalagem?    @relation("Potes", fields: [potesId], references: [id])
+  rotulos         SweetsEmbalagem?    @relation("Rotulos", fields: [rotulosId], references: [id])
+  tampas          SweetsEmbalagem?    @relation("Tampas", fields: [tampasId], references: [id])
+
+  @@index([monitoramentoId], map: "tb_sweets_perda_embalagem_monitoramentoId_fkey")
+  @@index([potesId], map: "tb_sweets_perda_embalagem_potesId_fkey")
+  @@index([rotulosId], map: "tb_sweets_perda_embalagem_rotulosId_fkey")
+  @@index([tampasId], map: "tb_sweets_perda_embalagem_tampasId_fkey")
+  @@map("tb_sweets_perda_embalagem")
+}
+
+model SweetsEmbalagem {
+  id            Int                    @id @default(autoincrement())
+  fornecedor    String?                @db.VarChar(150)
+  naoConforme   Int?
+  quebraEstoque Int?
+  perdasPotes   SweetsPerdaEmbalagem[] @relation("Potes")
+  perdasRotulos SweetsPerdaEmbalagem[] @relation("Rotulos")
+  perdasTampas  SweetsPerdaEmbalagem[] @relation("Tampas")
+
+  @@map("tb_sweets_embalagem")
+}
+
+model PackagingMonitoramento {
+  id                  Int                 @id @default(autoincrement())
+  usuarioId           Int
+  data                DateTime            @db.Date
+  lote                String              @db.VarChar(100)
+  modeloGarrafa       String?             @db.VarChar(150)
+  jornadaInicio       String?             @db.VarChar(5)
+  jornadaFim          String?             @db.VarChar(5)
+  jornadaAlmocoInicio String?             @db.VarChar(5)
+  jornadaAlmocoFim    String?             @db.VarChar(5)
+  assinaturaOperador  String?             @db.VarChar(150)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  usuario             Usuario             @relation(fields: [usuarioId], references: [id])
+  registros           PackagingRegistro[]
+  lotes               Lote[]              @relation("LoteToPackagingMonitoramento")
+
+  @@index([usuarioId], map: "tb_packaging_monitoramento_usuarioId_fkey")
+  @@map("tb_packaging_monitoramento")
+}
+
+model PackagingRegistro {
+  id                Int                    @id @default(autoincrement())
+  monitoramentoId   Int
+  horario           String?                @db.VarChar(5)
+  observacao        String?                @db.VarChar(500)
+  pastPressao       Float?
+  pastTempAgua      Float?
+  pastTempSuco      Float?
+  lavTemp           Float?
+  envaseBombaHz     Float?
+  envaseTempAtual   Float?
+  envaseTempGarrafa Float?
+  tampVazao         Float?
+  tampPerda         Int?
+  monitoramento     PackagingMonitoramento @relation(fields: [monitoramentoId], references: [id], onDelete: Cascade)
+
+  @@index([monitoramentoId], map: "tb_packaging_registro_monitoramentoId_fkey")
+  @@map("tb_packaging_registro")
+}
+
+model TamborEstoque {
+  id              Int          @id @default(autoincrement())
+  usuarioId       Int
+  numeroTambor    String
+  dataEnvaseBag   DateTime     @db.Date
+  variedadeUva    String
+  fornecedor      String?
+  acidez          Float?
+  relacao         Float?
+  cor420nm        Float?
+  cor520nm        Float?
+  cor620nm        Float?
+  status          StatusTambor @default(DISPONIVEL)
+  motivoBaixa     String?
+  observacaoBaixa String?      @db.VarChar(500)
+  dataBaixa       DateTime?
+  usuarioBaixaId  Int?
+  envaseId        Int?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  usuarioBaixa    Usuario?     @relation("UsuarioBaixa", fields: [usuarioBaixaId], references: [id])
+  usuario         Usuario      @relation("UsuarioCriador", fields: [usuarioId], references: [id])
+
+  @@index([usuarioBaixaId], map: "tb_tambor_estoque_usuarioBaixaId_fkey")
+  @@index([usuarioId], map: "tb_tambor_estoque_usuarioId_fkey")
+  @@map("tb_tambor_estoque")
+}
+
+model ReportHistory {
+  id            Int      @id @default(autoincrement())
+  modulo        String
+  destino       String
+  arquivoBase64 Bytes
+  usuarioId     Int
+  criadoEm      DateTime @default(now())
+  extensao      String?  @db.VarChar(10)
+  usuario       Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId], map: "report_history_usuarioId_fkey")
+  @@map("report_history")
+}
+
+enum Role {
+  ADMIN
+  OPERADOR
+  GALERIA_1
+  GALERIA_2
+  GALERIA_3
+  GALERIA_4
+  GALERIA_5
+  GALERIAS_1_A_4
+  GALERIAS_1_A_5
+}
+
+enum TipoSolucao2 {
+  SODA_CAUSTICA
+  ACIDO_NITRICO
+  ACIDO_PERACETICO
+  HIPOCLORITO
+}
+
+enum TipoPraga {
+  RATO
+  ARANHA
+  ESCORPIAO
+  BARATA
+  GRILO
+  PASSARO
+  COBRA
+  OUTROS
+}
+
+enum TipoAnaliseSensorial {
+  SUCO
+  GELEIA_DOCE
+}
+
+enum CriterioSensorial {
+  APARENCIA
+  SABOR
+  TEXTURA
+  AROMA
+  ACIDEZ
+  DOCURA
+  COR
+  AVALIACAO_GLOBAL
+}
+
+enum ExtractionTemperatureStep {
+  ENZIMATICO
+  PASTEURIZACAO
+  ENVASE
+}
+
+enum ExtractionAnalysisType {
+  UVA
+  SUCO
+}
+
+enum TipoInsumo {
+  GARRAFA
+  TAMPA
+  ROTULO
+}
+
+enum StatusTambor {
+  DISPONIVEL
+  USADO_ENVASE
+  BAIXA_MANUAL
+}
